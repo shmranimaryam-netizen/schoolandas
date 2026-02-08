@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>لوحة متابعة ولي الأمر - متعدد الفصول</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+body{font-family:"Cairo",Tahoma;margin:0;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)), url("https://images.unsplash.com/photo-1524995997946-a1c2e315a42f") center/cover;color:#fff;}
+header{text-align:center;padding:20px;background:rgba(0,0,0,.6);}
+.container{max-width:1200px;margin:auto;padding:20px;}
+.card{background:#fff;color:#333;border-radius:12px;padding:20px;margin-bottom:25px;}
+select,input,button{padding:10px;width:100%;margin:5px 0;border-radius:8px;border:1px solid #ccc;}
+button{background:#2c3e50;color:#fff;cursor:pointer;}
+.like{background:#e74c3c;border:none;padding:6px 12px;border-radius:20px;color:#fff;}
+.like.active{background:#27ae60;}
+.quotes{text-align:center;font-size:20px;margin-top:20px;opacity:.9;}
+table{width:100%;border-collapse:collapse;margin-top:15px;}
+th,td{padding:10px;text-align:center;border-bottom:1px solid #ddd;}
+th{background:#34495e;color:#fff;}
+</style>
+</head>
+<body>
+
+<header>
+<h1>📘 لوحة متابعة ولي الأمر - متعدد الفصول</h1>
+<p>متابعة الحضور، الانضباط، السلوك الإيجابي، والتحصيل لكل فصل</p>
+</header>
+
+<div class="container">
+
+<!-- تسجيل دخول -->
+<div class="card" id="loginCard">
+<h2>🔐 تسجيل الدخول</h2>
+<input placeholder="اسم ولي الأمر">
+<input type="password" placeholder="كلمة المرور">
+<button onclick="login()">دخول</button>
+</div>
+
+<!-- اختيار الفصل -->
+<div class="card" id="dashboard" style="display:none">
+<h2>📚 اختيار الفصل</h2>
+<select id="classSelect" onchange="populateStudents()"></select>
+
+<h2>👨‍👩‍👧 اختيار الطالب</h2>
+<select id="studentSelect" onchange="showStudent()"></select>
+
+<div id="studentData">
+<table id="studentTable">
+<tr>
+<th>اليوم</th>
+<th>الحضور</th>
+<th>الانضباط</th>
+<th>السلوك الإيجابي</th>
+<th>التحصيل</th>
+<th>إعجاب ولي الأمر</th>
+</tr>
+</table>
+</div>
+
+<h3>➕ إضافة طالب جديد</h3>
+<input type="text" id="newStudentName" placeholder="اسم الطالب">
+<input type="text" id="newAttendance" placeholder="الحضور (✔ / غياب) مفصولة بفواصل">
+<input type="text" id="newDiscipline" placeholder="الانضباط مفصولة بفواصل">
+<input type="text" id="newBehavior" placeholder="السلوك الإيجابي مفصولة بفواصل">
+<input type="text" id="newAchievement" placeholder="التحصيل (%) مفصولة بفواصل">
+<button onclick="addStudent()">إضافة الطالب</button>
+<button onclick="exportPDF()">📄 تنزيل تقرير PDF للطالب الحالي</button>
+</div>
+
+<!-- الرسوم البيانية -->
+<div class="card" id="charts" style="display:none">
+<h2>📊 الإحصائيات</h2>
+<div class="charts">
+<canvas id="attendanceChart"></canvas>
+<canvas id="disciplineChart"></canvas>
+<canvas id="behaviorChart"></canvas>
+<canvas id="achievementChart"></canvas>
+</div>
+</div>
+
+<div class="quotes" id="quote"></div>
+</div>
+
+<script>
+// الفصول والطلاب
+let classes=[
+{
+name:"الصف الثاني ثانوي شعبة 3",
+students:[
+{name:"سارة أحمد", attendance:[95,98,92], discipline:[4,5,5], behavior:[4,3,4], achievement:[90,92,95]},
+{name:"محمد أحمد", attendance:[88,92,85], discipline:[3,4,3], behavior:[3,2,3], achievement:[80,88,85]}
+]
+}
+// يمكن إضافة فصل جديد هنا مستقبلاً
+];
+
+// LocalStorage للإعجابات
+let likesData=JSON.parse(localStorage.getItem("likesData"))||{};
+
+// اقتباسات تحفيزية
+const quotes=["✨ الانضباط طريق النجاح","🌱 السلوك الإيجابي أساس بيئة تعليمية آمنة","📘 الحضور المنتظم مفتاح التفوق","⭐ الطالب الإيجابي قائد المستقبل"];
+document.getElementById("quote").innerText=quotes[Math.floor(Math.random()*quotes.length)];
+
+// تسجيل الدخول
+function login(){
+document.getElementById("loginCard").style.display="none";
+document.getElementById("dashboard").style.display="block";
+document.getElementById("charts").style.display="block";
+populateClasses();
+}
+
+// اختيار الفصل
+function populateClasses(){
+const classSelect=document.getElementById("classSelect");
+classSelect.innerHTML="";
+classes.forEach((c,i)=>{
+const option=document.createElement("option");
+option.value=i;
+option.textContent=c.name;
+classSelect.appendChild(option);
+});
+populateStudents();
+}
+
+// عرض الطلاب للفصل المحدد
+function populateStudents(){
+const classIndex=document.getElementById("classSelect").value;
+const students=classes[classIndex].students;
+const studentSelect=document.getElementById("studentSelect");
+studentSelect.innerHTML="";
+students.forEach((s,i)=>{
+const option=document.createElement("option");
+option.value=i;
+option.textContent=s.name;
+studentSelect.appendChild(option);
+});
+if(students.length>0) showStudent();
+}
+
+// عرض بيانات الطالب المختار وجدول الأيام
+function showStudent(){
+const classIndex=document.getElementById("classSelect").value;
+const studentIndex=document.getElementById("studentSelect").value;
+const student=classes[classIndex].students[studentIndex];
+const table=document.getElementById("studentTable");
+table.innerHTML='<tr><th>اليوم</th><th>الحضور</th><th>الانضباط</th><th>السلوك الإيجابي</th><th>التحصيل</th><th>إعجاب ولي الأمر</th></tr>';
+const days=["الأحد","الاثنين","الثلاثاء"];
+for(let i=0;i<days.length;i++){
+const tr=document.createElement("tr");
+tr.innerHTML=`
+<td>${days[i]}</td>
+<td>${student.attendance[i]||""}</td>
+<td>${student.discipline[i]||""}</td>
+<td>${student.behavior[i]||""}</td>
+<td>${student.achievement[i]||""}</td>
+<td><button class="like" id="like_${classIndex}_${studentIndex}_${i}" onclick="toggleLike(${classIndex},${studentIndex},${i})">👍 إعجاب</button></td>
+`;
+table.appendChild(tr);
+if(likesData[`${classIndex}_${studentIndex}_${i}`]) document.getElementById(`like_${classIndex}_${studentIndex}_${i}`).classList.add("active");
+}
+drawCharts(student);
+}
+
+// تفعيل زر الإعجاب وحفظه
+function toggleLike(classIndex,studentIndex,dayIndex){
+const key=`${classIndex}_${studentIndex}_${dayIndex}`;
+const btn=document.getElementById(`like_${key}`);
+btn.classList.toggle("active");
+likesData[key]=btn.classList.contains("active");
+localStorage.setItem("likesData",JSON.stringify(likesData));
+}
+
+// إضافة طالب جديد
+function addStudent(){
+const classIndex=document.getElementById("classSelect").value;
+const studentName=document.getElementById("newStudentName").value.trim();
+const attendance=document.getElementById("newAttendance").value.split(",").map(x=>x.trim());
+const discipline=document.getElementById("newDiscipline").value.split(",").map(x=>x.trim());
+const behavior=document.getElementById("newBehavior").value.split(",").map(x=>x.trim());
+const achievement=document.getElementById("newAchievement").value.split(",").map(x=>x.trim());
+if(!studentName){alert("أدخل اسم الطالب"); return;}
+classes[classIndex].students.push({name:studentName,attendance,discipline,behavior,achievement});
+populateStudents();
+document.getElementById("newStudentName").value="";
+document.getElementById("newAttendance").value="";
+document.getElementById("newDiscipline").value="";
+document.getElementById("newBehavior").value="";
+document.getElementById("newAchievement").value="";
+}
+
+// الرسوم البيانية لكل طالب
+let charts={};
+function drawCharts(student){
+const ctx1=document.getElementById("attendanceChart").getContext("2d");
+const ctx2=document.getElementById("disciplineChart").getContext("2d");
+const ctx3=document.getElementById("behaviorChart").getContext("2d");
+const ctx4=document.getElementById("achievementChart").getContext("2d");
+if(charts.attendance) charts.attendance.destroy();
+if(charts.discipline) charts.discipline.destroy();
+if(charts.behavior) charts.behavior.destroy();
+if(charts.achievement) charts.achievement.destroy();
+charts.attendance=new Chart(ctx1,{type:"line",data:{labels:["أسبوع1","أسبوع2","أسبوع3"],datasets:[{label:"الحضور",data:student.attendance,borderColor:"blue",fill:false}] }});
+charts.discipline=new Chart(ctx2,{type:"bar",data:{labels:["أسبوع1","أسبوع2","أسبوع3"],datasets:[{label:"الانضباط",data:student.discipline,backgroundColor:"green"}]}});
+charts.behavior=new Chart(ctx3,{type:"radar",data:{labels:["تعاون","احترام","التزام","مبادرة"],datasets:[{label:"السلوك الإيجابي",data:student.behavior,backgroundColor:"rgba(255,99,132,0.2)",borderColor:"red"}]}});
+charts.achievement=new Chart(ctx4,{type:"line",data:{labels:["أسبوع1","أسبوع2","أسبوع3"],datasets:[{label:"التحصيل",data:student.achievement,borderColor:"orange",fill:false}] }});
+}
+
+// تنزيل تقرير PDF
+function exportPDF(){
+const classIndex=document.getElementById("classSelect").value;
+const studentIndex=document.getElementById("studentSelect").value;
+const student=classes[classIndex].students[studentIndex];
+const { jsPDF } = window.jspdf;
+const doc = new jsPDF();
+doc.setFontSize(16);
+doc.text(`تقرير متابعة الطالب: ${student.name}`,10,20);
+doc.text(`الفصل: ${classes[classIndex].name}`,10,30);
+const days=["الأحد","الاثنين","الثلاثاء"];
+let y=40;
+for(let i=0;i<days.length;i++){
+doc.text(`${days[i]} - الحضور: ${student.attendance[i]||""}, الانضباط: ${student.discipline[i]||""}, السلوك: ${student.behavior[i]||""}, التحصيل: ${student.achievement[i]||""}, إعجاب: ${likesData[`${classIndex}_${studentIndex}_${i}`]?"👍":"-"}`,10,y);
+y+=10;
+}
+doc.save(`${student.name}_تقرير.pdf`);
+}
+</script>
+
+</body>
+</html>
